@@ -1,0 +1,28 @@
+{
+  "name": "pdf-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "generate:pdf": "tsx server/generate.ts"
+  },
+  "dependencies": {
+    "@pdfme/common": "^5.0.0",
+    "@pdfme/generator": "^5.0.0",
+    "@pdfme/schemas": "^5.0.0",
+    "@pdfme/ui": "^5.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "tsx": "^4.15.7",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.8"
+  }
+}
