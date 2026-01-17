@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Template } from '@pdfme/common';
 import { Designer } from '@pdfme/ui';
 import { generate } from '@pdfme/generator';
@@ -16,11 +16,13 @@ const plugins = {
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const designerRef = useRef<Designer | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [savedTemplate, setSavedTemplate] = useState<Template>(defaultTemplate);
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [mode, setMode] = useState<'template' | 'draft'>('template');
   const [draftText, setDraftText] = useState('');
+  const [basePdfName, setBasePdfName] = useState('Blank PDF');
   const savedTemplateRef = useRef(savedTemplate);
 
   useEffect(() => {
@@ -64,6 +66,42 @@ export default function App() {
       return current.getTemplate();
     }
     return savedTemplate;
+  };
+
+  const buildPreviewInputs = (template: Template) => {
+    type Schema = {
+      name: string;
+      type?: string;
+      content?: string;
+      value?: string;
+      text?: string;
+      defaultValue?: string;
+    };
+
+    const entries = template.schemas.flatMap((page: Schema[]) =>
+      page.map((schema) => {
+        const fallback =
+          schema.content ??
+          schema.value ??
+          schema.text ??
+          schema.defaultValue ??
+          `[${schema.name}]`;
+        const inputValue = defaultInputs[schema.name as keyof typeof defaultInputs] ?? fallback;
+        return [schema.name, inputValue];
+      })
+    );
+
+    return Object.fromEntries(entries);
+  };
+
+  const createEditedPdf = async () => {
+    const template = getCurrentTemplate();
+    const pdf = await generate({
+      template,
+      inputs: [buildPreviewInputs(template)],
+      plugins,
+    });
+    return { pdf, template };
   };
 
   const handleExportTemplate = () => {
@@ -121,16 +159,97 @@ export default function App() {
     }
   };
 
+  const handleDownloadEditedPdf = async () => {
+    if (isGenerating) {
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+      const { pdf } = await createEditedPdf();
+      const blob = new Blob([pdf.buffer], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const baseName = basePdfName.toLowerCase().endsWith('.pdf')
+        ? basePdfName.slice(0, -4)
+        : basePdfName;
+      anchor.href = url;
+      anchor.download = `${baseName || 'edited'}-edited.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handlePrintEditedPdf = async () => {
+    if (isGenerating) {
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+      const { pdf } = await createEditedPdf();
+      const blob = new Blob([pdf.buffer], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const printWindow = window.open(url, '_blank', 'noopener,noreferrer');
+      if (printWindow) {
+        printWindow.addEventListener('load', () => {
+          printWindow.focus();
+          printWindow.print();
+        });
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleResetTemplate = () => {
     const instance = designerRef.current;
     if (instance) {
       instance.updateTemplate(defaultTemplate);
     }
     setSavedTemplate(defaultTemplate);
+    setBasePdfName('Blank PDF');
   };
 
   const handleClearDraft = () => {
     setDraftText('');
+  };
+
+  const handleUploadPdfClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleUploadPdf = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      window.alert('Please select a PDF file.');
+      event.target.value = '';
+      return;
+    }
+
+    const buffer = await file.arrayBuffer();
+    const nextTemplate: Template = {
+      basePdf: new Uint8Array(buffer),
+      schemas: [[]],
+    };
+
+    setSavedTemplate(nextTemplate);
+    setBasePdfName(file.name);
+    setLastSavedAt(null);
+    setMode('template');
+
+    if (designerRef.current) {
+      designerRef.current.updateTemplate(nextTemplate);
+    }
+
+    event.target.value = '';
   };
 
   const isDraftMode = mode === 'draft';
@@ -173,8 +292,17 @@ export default function App() {
             </>
           ) : (
             <>
+              <button type="button" onClick={handleUploadPdfClick}>
+                Upload PDF
+              </button>
               <button type="button" onClick={handleResetTemplate}>
                 Reset Template
+              </button>
+              <button type="button" onClick={handleDownloadEditedPdf} disabled={isGenerating}>
+                {isGenerating ? 'Generating…' : 'Download Edited PDF'}
+              </button>
+              <button type="button" onClick={handlePrintEditedPdf} disabled={isGenerating}>
+                Print Edited PDF
               </button>
               <button type="button" onClick={handleExportTemplate}>
                 Export Template
@@ -208,6 +336,9 @@ export default function App() {
                 Use field names from the list below in your backend inputs. Each
                 schema name becomes a placeholder you can fill dynamically.
               </p>
+              <div className="base-pdf">
+                Base PDF: <span>{basePdfName}</span>
+              </div>
               <ul className="field-list">
                 {fieldNames.map((name) => (
                   <li key={name}>{name}</li>
@@ -219,6 +350,14 @@ export default function App() {
             </>
           )}
         </aside>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/pdf"
+          onChange={handleUploadPdf}
+          className="hidden-file-input"
+        />
 
         {isDraftMode ? (
           <main className="draft">

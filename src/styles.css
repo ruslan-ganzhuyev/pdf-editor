@@ -121,6 +121,17 @@ body {
   color: #6b7280;
 }
 
+.base-pdf {
+  font-size: 12px;
+  margin-bottom: 10px;
+  color: #4b5563;
+}
+
+.base-pdf span {
+  font-weight: 600;
+  color: #111827;
+}
+
 .designer {
   padding: 12px;
   overflow: auto;
@@ -161,6 +172,10 @@ body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   color: #1c1f23;
   background: transparent;
+}
+
+.hidden-file-input {
+  display: none;
 }
 
 .footer {
