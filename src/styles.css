@@ -47,6 +47,7 @@ body {
 .actions {
   display: flex;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .actions button {
@@ -56,6 +57,22 @@ body {
   border-radius: 8px;
   font-size: 13px;
   cursor: pointer;
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 8px;
+}
+
+.mode-toggle button {
+  border-color: #cbd5f5;
+  background: #f3f4f6;
+}
+
+.mode-toggle button.active {
+  background: #111827;
+  color: #ffffff;
+  border-color: #111827;
 }
 
 .actions button:disabled {
@@ -115,6 +132,35 @@ body {
   height: calc(100% - 8px);
   min-height: 600px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.draft {
+  padding: 24px;
+  overflow: auto;
+  background: #f5f6f8;
+}
+
+.draft-page {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 32px 36px;
+  max-width: 900px;
+  min-height: 70vh;
+  margin: 0 auto;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.draft-textarea {
+  width: 100%;
+  min-height: 65vh;
+  border: none;
+  outline: none;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.6;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  color: #1c1f23;
+  background: transparent;
 }
 
 .footer {

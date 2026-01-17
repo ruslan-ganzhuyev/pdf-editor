@@ -5,6 +5,7 @@ import { generate } from '@pdfme/generator';
 import { barcodes, image, text } from '@pdfme/schemas';
 import { defaultInputs } from './templates/defaultInputs';
 import { defaultTemplate } from './templates/defaultTemplate';
+import { draftTemplate } from './templates/draftTemplate';
 
 const plugins = {
   text,
@@ -18,15 +19,22 @@ export default function App() {
   const [savedTemplate, setSavedTemplate] = useState<Template>(defaultTemplate);
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [mode, setMode] = useState<'template' | 'draft'>('template');
+  const [draftText, setDraftText] = useState('');
+  const savedTemplateRef = useRef(savedTemplate);
 
   useEffect(() => {
-    if (!containerRef.current) {
+    savedTemplateRef.current = savedTemplate;
+  }, [savedTemplate]);
+
+  useEffect(() => {
+    if (mode !== 'template' || !containerRef.current) {
       return;
     }
 
     const instance = new Designer({
       domContainer: containerRef.current,
-      template: savedTemplate,
+      template: savedTemplateRef.current,
       plugins,
     });
 
@@ -41,7 +49,7 @@ export default function App() {
       instance.destroy();
       designerRef.current = null;
     };
-  }, []);
+  }, [mode]);
 
   const fieldNames = useMemo(
     () => Object.keys(defaultInputs).sort((a, b) => a.localeCompare(b)),
@@ -92,6 +100,27 @@ export default function App() {
     }
   };
 
+  const handleGenerateDraft = async () => {
+    if (isGenerating) {
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+      const body = draftText.trim() === '' ? ' ' : draftText.replace(/\r\n/g, '\n');
+      const pdf = await generate({
+        template: draftTemplate,
+        inputs: [{ body }],
+        plugins,
+      });
+      const blob = new Blob([pdf.buffer], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleResetTemplate = () => {
     const instance = designerRef.current;
     if (instance) {
@@ -99,6 +128,12 @@ export default function App() {
     }
     setSavedTemplate(defaultTemplate);
   };
+
+  const handleClearDraft = () => {
+    setDraftText('');
+  };
+
+  const isDraftMode = mode === 'draft';
 
   return (
     <div className="app">
@@ -111,43 +146,103 @@ export default function App() {
           </p>
         </div>
         <div className="actions">
-          <button type="button" onClick={handleResetTemplate}>
-            Reset Template
-          </button>
-          <button type="button" onClick={handleExportTemplate}>
-            Export Template
-          </button>
-          <button type="button" onClick={handleGenerate} disabled={isGenerating}>
-            {isGenerating ? 'Generating…' : 'Generate Sample PDF'}
-          </button>
+          <div className="mode-toggle">
+            <button
+              type="button"
+              className={!isDraftMode ? 'active' : undefined}
+              onClick={() => setMode('template')}
+            >
+              Template Designer
+            </button>
+            <button
+              type="button"
+              className={isDraftMode ? 'active' : undefined}
+              onClick={() => setMode('draft')}
+            >
+              Draft Editor
+            </button>
+          </div>
+          {isDraftMode ? (
+            <>
+              <button type="button" onClick={handleClearDraft}>
+                Clear Draft
+              </button>
+              <button type="button" onClick={handleGenerateDraft} disabled={isGenerating}>
+                {isGenerating ? 'Generating…' : 'Download Draft PDF'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={handleResetTemplate}>
+                Reset Template
+              </button>
+              <button type="button" onClick={handleExportTemplate}>
+                Export Template
+              </button>
+              <button type="button" onClick={handleGenerate} disabled={isGenerating}>
+                {isGenerating ? 'Generating…' : 'Generate Sample PDF'}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
       <div className="content">
         <aside className="sidebar">
-          <h2>Placeholder Fields</h2>
-          <p>
-            Use field names from the list below in your backend inputs. Each
-            schema name becomes a placeholder you can fill dynamically.
-          </p>
-          <ul className="field-list">
-            {fieldNames.map((name) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ul>
-          <p className="hint">
-            Export the template JSON and send it to your backend for generation.
-          </p>
+          {isDraftMode ? (
+            <>
+              <h2>Draft Document</h2>
+              <p>
+                Type directly in the editor to create a simple document. Line breaks are
+                preserved when you export the PDF.
+              </p>
+              <p className="hint">
+                This is plain text, so advanced formatting like bold or tables is not
+                supported yet.
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Placeholder Fields</h2>
+              <p>
+                Use field names from the list below in your backend inputs. Each
+                schema name becomes a placeholder you can fill dynamically.
+              </p>
+              <ul className="field-list">
+                {fieldNames.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+              <p className="hint">
+                Export the template JSON and send it to your backend for generation.
+              </p>
+            </>
+          )}
         </aside>
 
-        <main className="designer">
-          <div ref={containerRef} className="designer-canvas" />
-        </main>
+        {isDraftMode ? (
+          <main className="draft">
+            <div className="draft-page">
+              <textarea
+                className="draft-textarea"
+                placeholder="Start typing your document..."
+                value={draftText}
+                onChange={(event) => setDraftText(event.target.value)}
+              />
+            </div>
+          </main>
+        ) : (
+          <main className="designer">
+            <div ref={containerRef} className="designer-canvas" />
+          </main>
+        )}
       </div>
 
       <footer className="footer">
         <span>
-          Last saved: {lastSavedAt ? lastSavedAt : 'not saved yet'}
+          {isDraftMode
+            ? 'Draft mode: plain text PDF export.'
+            : `Last saved: ${lastSavedAt ? lastSavedAt : 'not saved yet'}`}
         </span>
         <span>Template fields map to backend payload keys.</span>
       </footer>
