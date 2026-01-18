@@ -8,6 +8,10 @@ This is a minimal, flexible PDF editor built on top of open-source blocks:
 - A browser-based template designer for layout, formatting, and fields
 - Exportable template JSON that your backend can store
 - A backend generation example that injects data into placeholders
+- A plain-text draft editor for quick documents
+- Upload existing PDFs and overlay new fields
+- Import/export template JSON for reuse
+- Print or download the edited PDF directly from the UI
 
 ## Getting started
 ```bash
@@ -42,6 +46,16 @@ Example input payload:
   "profileQr": "https://example.com/profile/alex-morgan"
 }
 ```
+
+## In-app workflows
+**Template designer**
+- Add fields to a blank PDF or an uploaded PDF.
+- Export templates as JSON or import existing ones.
+- Print or download the edited PDF (uses default values when available).
+
+**Draft editor**
+- Type a plain-text document and export it as PDF.
+- Line breaks are preserved; rich text formatting is not supported.
 
 ## Where to extend next
 - **Backend storage**: save template JSON in the database

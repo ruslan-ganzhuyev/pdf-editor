@@ -17,6 +17,7 @@ export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const designerRef = useRef<Designer | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const templateInputRef = useRef<HTMLInputElement | null>(null);
   const [savedTemplate, setSavedTemplate] = useState<Template>(defaultTemplate);
   const [isGenerating, setIsGenerating] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
@@ -222,6 +223,10 @@ export default function App() {
     fileInputRef.current?.click();
   };
 
+  const handleImportTemplateClick = () => {
+    templateInputRef.current?.click();
+  };
+
   const handleUploadPdf = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -250,6 +255,41 @@ export default function App() {
     }
 
     event.target.value = '';
+  };
+
+  const handleImportTemplate = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    if (file.type !== 'application/json' && !file.name.toLowerCase().endsWith('.json')) {
+      window.alert('Please select a template JSON file.');
+      event.target.value = '';
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Template;
+      if (!parsed || typeof parsed !== 'object' || !('schemas' in parsed)) {
+        throw new Error('Invalid template.');
+      }
+
+      setSavedTemplate(parsed);
+      setLastSavedAt(new Date().toLocaleTimeString());
+      setMode('template');
+      setBasePdfName('Imported Template');
+
+      if (designerRef.current) {
+        designerRef.current.updateTemplate(parsed);
+      }
+    } catch (error) {
+      window.alert('Unable to import template. Please check the JSON file.');
+      console.error(error);
+    } finally {
+      event.target.value = '';
+    }
   };
 
   const isDraftMode = mode === 'draft';
@@ -294,6 +334,9 @@ export default function App() {
             <>
               <button type="button" onClick={handleUploadPdfClick}>
                 Upload PDF
+              </button>
+              <button type="button" onClick={handleImportTemplateClick}>
+                Import Template
               </button>
               <button type="button" onClick={handleResetTemplate}>
                 Reset Template
@@ -356,6 +399,13 @@ export default function App() {
           type="file"
           accept="application/pdf"
           onChange={handleUploadPdf}
+          className="hidden-file-input"
+        />
+        <input
+          ref={templateInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleImportTemplate}
           className="hidden-file-input"
         />
 
